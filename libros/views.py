@@ -1,3 +1,4 @@
+# libros/views.py
 from django.contrib.auth.mixins import (
     LoginRequiredMixin,
     PermissionRequiredMixin,
@@ -33,6 +34,12 @@ class VistaDetalleLibro(DetailView):
         context["ya_reseno"] = (
             self.request.user.is_authenticated
             and self.object.resenas.filter(autor=self.request.user).exists()
+        )
+        context["ya_compro"] = (
+            self.request.user.is_authenticated
+            and self.object.ordenes.filter(
+                comprador=self.request.user, estado="pagada"
+            ).exists()
         )
         context["form"] = FormularioResena()
         return context
