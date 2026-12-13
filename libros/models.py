@@ -3,6 +3,13 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Avg
 from django.urls import reverse
+from django.core.exceptions import ValidationError
+
+TAMANO_MAXIMO_PORTADA = 2 * 1024 * 1024  # 2 MB
+
+def validar_tamano_portada(archivo):
+    if archivo.size > TAMANO_MAXIMO_PORTADA:
+        raise ValidationError("La portada no puede pesar más de 2 MB.")
 
 # Create your models here.
 class Libro(models.Model):
@@ -10,6 +17,9 @@ class Libro(models.Model):
     titulo = models.CharField("título", max_length=200)
     autor = models.CharField(max_length=200)
     precio = models.DecimalField(max_digits=6, decimal_places=2)
+    portada = models.ImageField(
+        upload_to="portadas/", blank=True, validators=[validar_tamano_portada]
+    )
 
     class Meta:
         ordering = ["titulo"]
