@@ -1,6 +1,6 @@
 from allauth.socialaccount.models import SocialApp
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import resolve, reverse
 
 # Create your tests here.
@@ -69,7 +69,6 @@ class PruebasRegistro(TestCase):
         usuario = get_user_model().objects.get(email="lectora@ejemplo.mx")
         self.assertEqual(usuario.username, "lectora")
 
-
 class PruebasIngreso(TestCase):
     def setUp(self):
         self.usuario = get_user_model().objects.create_user(
@@ -101,6 +100,7 @@ class PruebasIngreso(TestCase):
         self.assertRedirects(respuesta, reverse("inicio"))
         self.assertFalse(respuesta.wsgi_request.user.is_authenticated)
 
+@override_settings(SOCIALACCOUNT_PROVIDERS={})
 class PruebasRedesSociales(TestCase):
     proveedores = ["discord", "github", "gitlab", "google"]
 
