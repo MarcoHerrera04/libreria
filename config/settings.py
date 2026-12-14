@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import sys
 from pathlib import Path
 from django.contrib.messages import constants as messages
 from environs import Env
@@ -74,6 +75,13 @@ MIDDLEWARE = [
     "allauth.account.middleware.AccountMiddleware",
 ]
 
+TESTING = "test" in sys.argv
+
+if DEBUG and not TESTING:
+    INSTALLED_APPS += ["debug_toolbar"]
+    MIDDLEWARE.insert(0, "debug_toolbar.middleware.DebugToolbarMiddleware")
+    DEBUG_TOOLBAR_CONFIG = {"SHOW_TOOLBAR_CALLBACK": lambda request: True}
+
 ROOT_URLCONF = 'config.urls'
 
 TEMPLATES = [
@@ -109,6 +117,9 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # }
 DATABASES = {"default": env.dj_db_url("DATABASE_URL")}
 
+CACHES = {"default": env.dj_cache_url("CACHE_URL", default="locmem://")}
+if TESTING:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators

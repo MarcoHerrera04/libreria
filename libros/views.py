@@ -1,4 +1,7 @@
 # libros/views.py
+from django.core.cache import cache
+from django.core.cache.utils import make_template_fragment_key
+from django.db.models import Avg, Count, Q
 from decimal import Decimal, InvalidOperation
 from django.db.models import Q
 from django.contrib.auth.mixins import (
@@ -19,9 +22,20 @@ from django.views.generic import (
 from .forms import FormularioResena
 from .models import Libro, Resena
 
+def datos_de_resenas(libro):
+    return {
+        "resenas": libro.resenas.select_related("autor"),
+        "estadisticas": libro.resenas.aggregate(
+            promedio=Avg("calificacion"), total=Count("id")
+        ),
+    }
+
+def limpiar_cache_lista():
+    cache.delete(make_template_fragment_key("lista_libros"))
+
 # Create your views here.
 class VistaListaLibros(ListView):
-    model = Libro
+    queryset = Libro.objects.order_by("titulo").annotate(promedio=Avg("resenas__calificacion"))
     context_object_name = "libros"
     template_name = "libros/lista_libros.html"
 
@@ -44,6 +58,7 @@ class VistaDetalleLibro(DetailView):
             ).exists()
         )
         context["form"] = FormularioResena()
+        context.update(datos_de_resenas(self.object))
         return context
 
 
@@ -60,6 +75,7 @@ class VistaNuevaResena(LoginRequiredMixin, CreateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["libro"] = self.libro
+        context.update(datos_de_resenas(self.libro))
         return context
 
     def form_valid(self, form):
@@ -68,7 +84,9 @@ class VistaNuevaResena(LoginRequiredMixin, CreateView):
             return self.form_invalid(form)
         form.instance.libro = self.libro
         form.instance.autor = self.request.user
-        return super().form_valid(form)
+        respuesta = super().form_valid(form)
+        limpiar_cache_lista()
+        return respuesta
 
 
 class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
@@ -84,6 +102,11 @@ class VistaNuevoLibro(PermissionRequiredMixin, CreateView):
     fields = ["titulo", "autor", "precio", "portada"]
     template_name = "libros/nuevo_libro.html"
     permission_required = "libros.add_libro"
+
+    def form_valid(self, form):
+        respuesta = super().form_valid(form)
+        limpiar_cache_lista()
+        return respuesta
 
 class VistaEditarLibro(PermissionRequiredMixin, UpdateView):
     model = Libro
@@ -140,7 +163,7 @@ class VistaBusqueda(ListView):
                 self.precio_max = ""
                 if not self.consulta:
                     return Libro.objects.none()
-        return qs
+        return qs.order_by("titulo").annotate(promedio=Avg("resenas__calificacion"))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
