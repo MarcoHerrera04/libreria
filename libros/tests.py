@@ -291,3 +291,60 @@ class PruebasPermisos(TestCase):
         )
         self.assertRedirects(respuesta, reverse("lista_libros"))
         self.assertFalse(Libro.objects.exists())
+
+class PruebasBusqueda(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Libro.objects.create(
+            titulo="Pedro Páramo", autor="Juan Rulfo", precio="189.00"
+        )
+        Libro.objects.create(
+            titulo="Aura", autor="Carlos Fuentes", precio="159.00"
+        )
+        Libro.objects.create(
+            titulo="El laberinto de la soledad", autor="Octavio Paz", precio="249.00"
+        )
+        cls.url = reverse("busqueda")
+
+    def buscar(self, consulta, **extra):
+        return self.client.get(self.url, {"q": consulta, **extra})
+
+    def test_por_titulo_sin_acentos_ni_mayusculas(self):
+        respuesta = self.buscar("PARAMO")
+        self.assertContains(respuesta, "Pedro Páramo")
+        self.assertNotContains(respuesta, "Aura")
+
+    def test_por_autor(self):
+        respuesta = self.buscar("fuentes")
+        self.assertContains(respuesta, "Aura")
+        self.assertNotContains(respuesta, "Pedro Páramo")
+
+    def test_sin_resultados(self):
+        respuesta = self.buscar("Cervantes")
+        self.assertContains(respuesta, "No encontramos libros con «Cervantes»")
+
+    def test_consulta_vacia(self):
+        respuesta = self.buscar("   ")
+        self.assertContains(respuesta, "Escribe parte del título o del autor")
+        self.assertEqual(len(respuesta.context["libros"]), 0)
+
+    def test_la_consulta_se_escapa(self):
+        respuesta = self.buscar("<b>hola</b>")
+        self.assertContains(respuesta, "&lt;b&gt;hola&lt;/b&gt;")
+        self.assertNotContains(respuesta, "<b>hola</b>")
+
+    def test_precio_maximo_opcional(self):
+        respuesta = self.buscar("a", max="170")
+        self.assertContains(respuesta, "Aura")
+        self.assertNotContains(respuesta, "Pedro Páramo")
+        self.assertNotContains(respuesta, "El laberinto de la soledad")
+
+    def test_paginacion_conserva_consulta(self):
+        for i in range(12):
+            Libro.objects.create(
+                titulo=f"Libro prueba {i}", autor="Autor", precio="100.00"
+            )
+        respuesta = self.buscar("Libro prueba", page=2)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Página 2 de 2")
+        self.assertContains(respuesta, "q=Libro%20prueba")

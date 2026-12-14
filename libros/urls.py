@@ -9,10 +9,12 @@ from .views import (
     VistaListaLibros,
     VistaNuevaResena,
     VistaNuevoLibro,
+    VistaBusqueda,
 )
 
 urlpatterns = [
     path("", VistaListaLibros.as_view(), name="lista_libros"),
+    path("buscar/", VistaBusqueda.as_view(), name="busqueda"),
     path("nuevo/", VistaNuevoLibro.as_view(), name="nuevo_libro"),
     path("<uuid:pk>/", VistaDetalleLibro.as_view(), name="detalle_libro"),
     path("<uuid:pk>/editar/", VistaEditarLibro.as_view(), name="editar_libro"),

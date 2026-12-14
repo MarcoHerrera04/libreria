@@ -1,4 +1,6 @@
 # libros/views.py
+from decimal import Decimal, InvalidOperation
+from django.db.models import Q
 from django.contrib.auth.mixins import (
     LoginRequiredMixin,
     PermissionRequiredMixin,
@@ -111,3 +113,37 @@ class VistaEliminarResena(LoginRequiredMixin, UserPassesTestMixin, SuccessMessag
 
     def get_success_url(self):
         return self.object.libro.get_absolute_url()
+
+class VistaBusqueda(ListView):
+    context_object_name = "libros"
+    template_name = "libros/busqueda.html"
+    paginate_by = 10
+
+    def get_queryset(self):
+        self.consulta = self.request.GET.get("q", "").strip()
+        self.precio_max = self.request.GET.get("max", "").strip()
+
+        if not self.consulta and not self.precio_max:
+            return Libro.objects.none()
+
+        qs = Libro.objects.all()
+        if self.consulta:
+            qs = qs.filter(
+                Q(titulo__unaccent__icontains=self.consulta)
+                | Q(autor__unaccent__icontains=self.consulta)
+            )
+        if self.precio_max:
+            try:
+                limite = Decimal(self.precio_max)
+                qs = qs.filter(precio__lte=limite)
+            except InvalidOperation:
+                self.precio_max = ""
+                if not self.consulta:
+                    return Libro.objects.none()
+        return qs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["consulta"] = self.consulta
+        context["precio_max"] = self.precio_max
+        return context
